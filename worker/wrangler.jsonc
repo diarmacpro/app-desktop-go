@@ -1,0 +1,37 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "app-desktop-go-api",
+  "main": "src/index.js",
+  "compatibility_date": "2025-03-01",
+  "workers_dev": true,
+  "vars": {
+    "APP_ORIGIN": "http://127.0.0.1:43127",
+    "INVITE_TTL_SECONDS": "600",
+    "MAX_TEXT_LENGTH": "10000"
+  },
+  "limits": {
+    "cpu_ms": 1000
+  },
+  "secrets_store_secrets": [
+    {
+      "binding": "UPSTASH_REDIS_REST_URL",
+      "store_id": "REPLACE_WITH_CLOUDFLARE_SECRET_STORE_ID",
+      "secret_name": "UPSTASH_REDIS_REST_URL"
+    },
+    {
+      "binding": "UPSTASH_REDIS_REST_TOKEN",
+      "store_id": "REPLACE_WITH_CLOUDFLARE_SECRET_STORE_ID",
+      "secret_name": "UPSTASH_REDIS_REST_TOKEN"
+    },
+    {
+      "binding": "SUPER_ADMIN_USERNAME",
+      "store_id": "REPLACE_WITH_CLOUDFLARE_SECRET_STORE_ID",
+      "secret_name": "SUPER_ADMIN_USERNAME"
+    },
+    {
+      "binding": "SUPER_ADMIN_PASSWORD",
+      "store_id": "REPLACE_WITH_CLOUDFLARE_SECRET_STORE_ID",
+      "secret_name": "SUPER_ADMIN_PASSWORD"
+    }
+  ]
+}

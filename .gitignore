@@ -1,0 +1,11 @@
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+!.env.example
+worker/.wrangler/
+worker/worker-configuration.d.ts
+worker/node_modules/
+dist/
+*.exe
+*.test

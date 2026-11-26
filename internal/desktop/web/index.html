@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Desktop Go</title>
+    <link rel="stylesheet" href="/style.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">APLIKASI DESKTOP</p>
+          <h1>Ruang teks saya</h1>
+        </div>
+        <div class="statuses" aria-live="polite">
+          <span id="worker-status" class="status unknown">Worker: memeriksa</span>
+          <span id="redis-status" class="status unknown">Redis: memeriksa</span>
+        </div>
+      </header>
+
+      <section id="notice" class="notice" role="status" hidden></section>
+
+      <section id="auth-panel" class="panel auth-panel">
+        <nav class="tabs" aria-label="Akun">
+          <button type="button" class="tab active" data-panel="login-panel">Login</button>
+          <button type="button" class="tab" data-panel="register-panel">Kode undangan</button>
+          <button type="button" class="tab" data-panel="admin-panel">Super-admin</button>
+        </nav>
+
+        <form id="login-panel" class="form panel-view">
+          <h2>Login</h2>
+          <label>Username<input name="username" autocomplete="username" required maxlength="64"></label>
+          <label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="256"></label>
+          <button class="primary" type="submit">Masuk</button>
+        </form>
+
+        <form id="register-panel" class="form panel-view" hidden>
+          <h2>Buat akun</h2>
+          <p class="muted">Akun tidak dapat dipulihkan sendiri. Minta kode undangan kepada super-admin.</p>
+          <label>Kode undangan<input name="inviteCode" autocomplete="off" required maxlength="128"></label>
+          <label>Username<input name="username" autocomplete="username" required maxlength="64"></label>
+          <label>Password<input name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="256"></label>
+          <button class="primary" type="submit">Buat akun</button>
+        </form>
+
+        <section id="admin-panel" class="form panel-view" hidden>
+          <h2>Mode super-admin</h2>
+          <form id="admin-login" class="form">
+            <label>Username admin<input name="username" autocomplete="username" required maxlength="128"></label>
+            <label>Password admin<input name="password" type="password" autocomplete="current-password" required maxlength="256"></label>
+            <button class="primary" type="submit">Masuk mode admin</button>
+          </form>
+          <div id="admin-tools" hidden>
+            <div class="row">
+              <button id="create-invite" type="button">Buat kode undangan</button>
+              <button id="admin-logout" type="button" class="secondary">Keluar mode admin</button>
+            </div>
+            <output id="invite-result" class="invite-result" hidden></output>
+            <h3>Akun</h3>
+            <div id="user-list" class="user-list"></div>
+            <button id="load-more-users" type="button" class="secondary" hidden>Muat akun lainnya</button>
+          </div>
+        </section>
+      </section>
+
+      <section id="text-panel" class="panel" hidden>
+        <div class="row panel-heading">
+          <div>
+            <p class="eyebrow">DATA AKUN</p>
+            <h2 id="welcome"></h2>
+          </div>
+          <button id="logout" type="button" class="secondary">Logout</button>
+        </div>
+        <form id="text-form" class="form">
+          <label for="text-value">Teks pribadi</label>
+          <textarea id="text-value" name="text" rows="12" maxlength="10000" placeholder="Tulis teks di sini (maksimal 10.000 karakter)"></textarea>
+          <div class="row">
+            <button class="primary" type="submit">Simpan</button>
+            <button id="delete-text" type="button" class="danger">Hapus teks</button>
+          </div>
+        </form>
+      </section>
+      <footer>Server lokal hanya aktif selama aplikasi desktop berjalan.</footer>
+    </main>
+  </body>
+</html>
