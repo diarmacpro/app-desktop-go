@@ -70,4 +70,4 @@ APP_WORKER_URL=https://<nama-worker>.<akun>.workers.dev go run ./cmd/desktop
 
 Template konfigurasi tersedia di [.env.example](./.env.example). File itu hanya referensi—aplikasi dan Wrangler tidak memuatnya otomatis. URL Worker dapat diberikan melalui environment variable `APP_WORKER_URL`; kredensial Upstash dan super-admin harus dibuat langsung di Cloudflare Secrets Store, bukan di file `.env`.
 
-Lihat [worker/README.md](./worker/README.md) untuk tes lokal, pengaturan Cloudflare Secrets Store, dan deployment melalui Wrangler. Titik masuk agent berikutnya ada di [index.md](./index.md), dengan kondisi kerja terkini di [checkpoint.md](./checkpoint.md).
+Untuk login Wrangler dari GitHub Codespaces gunakan `npx wrangler login --device`; device flow menghindari callback `localhost` yang hanya dapat dijangkau di container. Langkah lengkap ada di [worker/README.md](./worker/README.md), bersama panduan tes lokal, Secrets Store, dan deployment. Titik masuk agent berikutnya ada di [index.md](./index.md), dengan kondisi kerja terkini di [checkpoint.md](./checkpoint.md).

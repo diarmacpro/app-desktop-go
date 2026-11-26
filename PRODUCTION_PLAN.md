@@ -40,7 +40,7 @@ Aplikasi Go
 
 Fondasi MVP sudah tersedia di repo: server Go loopback dan UI browser lokal, Worker modular dengan API Upstash REST, undangan sekali pakai, registrasi/login, sesi enam jam, revoke sesi akun, satu teks per akun, status Worker/Redis, fake-Redis tests, template referensi `.env.example`, serta instruksi Wrangler dan CI. Ini belum berarti siap atau sudah berjalan di production.
 
-Verifikasi terakhir: tes Go dan `go vet` pada `./cmd/... ./internal/...`, cross-build Windows amd64, empat tes Worker, pemeriksaan sintaks JavaScript, dan `wrangler deploy --dry-run` berhasil. Deployment Worker, koneksi ke Upstash nyata, benchmark CPU Worker di akun yang dipilih, dan uji runtime `.exe` pada Windows belum dilakukan.
+Verifikasi terakhir: tes Go dan `go vet` pada `./cmd/... ./internal/...`, cross-build Windows amd64, empat tes Worker, pemeriksaan sintaks JavaScript, dan `wrangler deploy --dry-run` berhasil. Panduan login Wrangler via device flow untuk Codespaces sudah tersedia; autentikasi sesi ini belum disetujui pemilik. Deployment Worker, koneksi ke Upstash nyata, benchmark CPU Worker di akun yang dipilih, dan uji runtime `.exe` pada Windows belum dilakukan.
 
 ## 3. Default implementasi untuk dikonfirmasi sebelum rilis massal
 

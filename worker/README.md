@@ -76,6 +76,26 @@ APP_WORKER_URL=http://127.0.0.1:8787 go run ../cmd/desktop
 
 Origin browser lokal harus tetap sama dengan `APP_ORIGIN` pada konfigurasi Worker.
 
+### Login Wrangler dari GitHub Codespaces
+
+Gunakan device authorization flow agar browser di komputer Anda tidak perlu mencapai callback `localhost:8976` yang berjalan di container Codespaces:
+
+```sh
+cd worker
+npx wrangler login --device
+```
+
+Buka URL verifikasi yang ditampilkan Wrangler di browser, masukkan kode sekali pakai dari terminal, lalu setujui akses Cloudflare. Biarkan command berjalan sampai login selesai. Verifikasi dari terminal:
+
+```sh
+npx wrangler whoami
+npx wrangler deploy --dry-run
+```
+
+`wrangler login` tanpa `--device` memakai callback localhost di container; `--browser=false` hanya mencegah browser dibuka otomatis dan tidak mengganti callback tersebut. Untuk alur Codespaces ini tidak perlu membuka atau meneruskan port callback. Jangan kirim kode verifikasi, output akun, atau token melalui chat.
+
+Jika device flow tidak tersedia, alternatifnya adalah Cloudflare API Token dengan izin minimum yang diperlukan, disimpan sebagai Codespaces Secret `CLOUDFLARE_API_TOKEN`—bukan di repo atau `.env`. OAuth device flow lebih disarankan untuk penggunaan interaktif. Login ini hanya mengautentikasi Wrangler; Store ID dan secret Upstash/super-admin tetap perlu dikonfigurasi terpisah sebelum deploy.
+
 Untuk test environment awal (`workers.dev`), deploy lewat terminal terintegrasi VS Code:
 
 ```sh
