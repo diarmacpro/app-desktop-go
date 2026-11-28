@@ -24,7 +24,7 @@ Upstash Redis
 - UI menampilkan status koneksi Worker dan status Redis. Pemeriksaan Redis dilakukan oleh Worker; Worker mengirim status ringkas ke UI tanpa membocorkan kredensial atau detail sensitif.
 - Data teks pengguna tidak dienkripsi untuk MVP. Password pengguna dan sesi tetap harus dilindungi: jangan simpan password plaintext; gunakan password hash/verifier. Simpan hanya hash token sesi di Redis dan cocokkan dengan token pada perangkat saat setiap permintaan.
 - Implementasi awal menyimpan token sesi di `sessionStorage` tab browser; Worker tetap memberlakukan batas enam jam sejak login. Server lokal berhenti saat app ditutup. Token tidak dipersistenkan oleh aplikasi desktop, tetapi tab browser yang dibiarkan terbuka dapat mempertahankan `sessionStorage` sampai tab/browser ditutup.
-- Default implementasi: username ASCII 3–32 karakter, case-insensitive; password 12–256 karakter; teks maksimal 10.000 karakter dan teks kosong diizinkan. Konfirmasi batas ini sebelum rilis massal.
+- Default implementasi: username ASCII 3–32 karakter, case-insensitive; password baru 1–6 karakter ASCII huruf/angka; akun lama dengan password hingga 256 karakter tetap dapat login; teks maksimal 10.000 karakter dan teks kosong diizinkan. Password pendek lebih mudah ditebak dan sebaiknya hanya dipakai dengan akses terbatas.
 
 ## Akun, undangan, dan sesi
 

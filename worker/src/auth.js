@@ -2,17 +2,39 @@ import { constantTimeEqual, randomToken, sha256 } from "./encoding.js";
 import { HttpError } from "./errors.js";
 import { hashPassword, verifyPassword } from "./passwords.js";
 import { readSecret, redisCommand } from "./redis.js";
-import { normalizeUsername, validatePassword } from "./validation.js";
+import {
+  normalizeUsername,
+  validateLoginPassword,
+  validateRegistrationPassword,
+} from "./validation.js";
 
 export const SESSION_TTL_SECONDS = 6 * 60 * 60;
 
 const REGISTER_ACCOUNT_SCRIPT = `-- register-account
-if redis.call("EXISTS", KEYS[2]) == 1 then return -2 end
+if redis.call("EXISTS", KEYS[3]) == 1 then return -2 end
 if redis.call("EXISTS", KEYS[1]) == 0 then return -1 end
 redis.call("DEL", KEYS[1])
-redis.call("SET", KEYS[2], ARGV[1])
-redis.call("SET", KEYS[3], ARGV[2])
-redis.call("SADD", KEYS[4], ARGV[1])
+local metadata = redis.call("GET", KEYS[2])
+if metadata then
+  local parsed = cjson.decode(metadata)
+  parsed.claimedAt = ARGV[4]
+  local ttl = redis.call("PTTL", KEYS[2])
+  if ttl > 0 then
+    redis.call("SET", KEYS[2], cjson.encode(parsed), "PX", ttl)
+  else
+    redis.call("DEL", KEYS[2])
+    redis.call("SREM", KEYS[6], ARGV[3])
+  end
+end
+redis.call("SET", KEYS[3], ARGV[1])
+redis.call("SET", KEYS[4], ARGV[2])
+redis.call("SADD", KEYS[5], ARGV[1])
+return 1`;
+
+const CREATE_INVITE_SCRIPT = `-- create-invite
+if redis.call("SET", KEYS[1], "1", "EX", ARGV[1], "NX") == false then return 0 end
+redis.call("SET", KEYS[2], ARGV[2], "EX", ARGV[1])
+redis.call("SADD", KEYS[3], ARGV[3])
 return 1`;
 
 const INCREMENT_SESSION_VERSION_SCRIPT = `-- increment-session-version
@@ -44,7 +66,7 @@ export async function rateLimit(env, request, scope, limit, windowSeconds = 60) 
 
 export async function createAccount(env, { inviteCode, username, password }) {
   const normalizedUsername = normalizeUsername(username);
-  validatePassword(password);
+  validateRegistrationPassword(password);
   const ttl = Number(env.INVITE_TTL_SECONDS || 600);
   if (!Number.isSafeInteger(ttl) || ttl < 60 || ttl > 86_400) {
     throw new HttpError(500, "Konfigurasi masa berlaku undangan tidak valid.");
@@ -67,19 +89,23 @@ export async function createAccount(env, { inviteCode, username, password }) {
     sessionVersion: 0,
     createdAt: new Date().toISOString(),
   });
-  const inviteKey = `invite:${await sha256(inviteCode)}`;
+  const inviteDigest = await sha256(inviteCode);
+  const inviteKey = `invite:${inviteDigest}`;
   const result = Number(await redisCommand(
     env,
     "EVAL",
     REGISTER_ACCOUNT_SCRIPT,
-    "4",
+    "6",
     inviteKey,
+    `invite-meta:${inviteDigest}`,
     `username:${normalizedUsername}`,
     `account:${userId}`,
     "accounts",
+    "invite-index",
     userId,
     account,
     userId,
+    new Date().toISOString(),
   ));
   if (result === -1) throw new HttpError(400, "Kode undangan tidak valid atau sudah kedaluwarsa.");
   if (result === -2) throw new HttpError(409, "Username sudah digunakan.");
@@ -89,7 +115,7 @@ export async function createAccount(env, { inviteCode, username, password }) {
 
 export async function login(env, username, password) {
   const normalizedUsername = normalizeUsername(username);
-  validatePassword(password);
+  validateLoginPassword(password);
   const userId = await redisCommand(env, "GET", `username:${normalizedUsername}`);
   if (!userId) {
     await hashPassword(password);
@@ -166,18 +192,63 @@ export async function createInvite(env) {
   }
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const code = randomToken(24);
-    const result = await redisCommand(
+    const digest = await sha256(code);
+    const createdAt = Date.now();
+    const result = Number(await redisCommand(
       env,
-      "SET",
-      `invite:${await sha256(code)}`,
-      "1",
-      "EX",
+      "EVAL",
+      CREATE_INVITE_SCRIPT,
+      "3",
+      `invite:${digest}`,
+      `invite-meta:${digest}`,
+      "invite-index",
       String(ttl),
-      "NX",
-    );
-    if (result === "OK") return { code, expiresInSeconds: ttl };
+      JSON.stringify({ createdAt, expiresAt: createdAt + ttl * 1000 }),
+      digest,
+    ));
+    if (result === 1) {
+      return {
+        code,
+        reference: digest.slice(-6),
+        expiresAt: createdAt + ttl * 1000,
+        expiresInSeconds: ttl,
+      };
+    }
   }
   throw new HttpError(503, "Kode undangan tidak dapat dibuat saat ini.");
+}
+
+export async function listInvites(env, cursor = "0") {
+  if (!/^\d{1,20}$/.test(cursor)) throw new HttpError(400, "Cursor undangan tidak valid.");
+  const [nextCursor, digests] = await redisCommand(env, "SSCAN", "invite-index", cursor, "COUNT", "50");
+  if (!Array.isArray(digests)) throw new HttpError(503, "Daftar undangan tidak tersedia.");
+  const invites = [];
+  for (const digest of digests) {
+    const serializedMetadata = await redisCommand(env, "GET", `invite-meta:${digest}`);
+    if (!serializedMetadata) {
+      await redisCommand(env, "SREM", "invite-index", digest);
+      continue;
+    }
+    let metadata;
+    try {
+      metadata = JSON.parse(serializedMetadata);
+    } catch {
+      throw new HttpError(503, "Data undangan tidak valid.");
+    }
+    const remainingSeconds = Math.max(0, Math.ceil((metadata.expiresAt - Date.now()) / 1000));
+    if (remainingSeconds === 0) {
+      await redisCommand(env, "SREM", "invite-index", digest);
+      continue;
+    }
+    invites.push({
+      reference: digest.slice(-6),
+      status: metadata.claimedAt ? "claimed" : "unclaimed",
+      createdAt: metadata.createdAt,
+      expiresAt: metadata.expiresAt,
+      remainingSeconds,
+    });
+  }
+  return { invites, cursor: String(nextCursor) };
 }
 
 export async function listUsers(env, cursor = "0") {

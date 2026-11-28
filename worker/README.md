@@ -8,6 +8,7 @@ Worker menyediakan API HTTPS untuk aplikasi desktop. Worker mengakses Upstash Re
 |---|---|---|
 | `GET` | `/v1/status` | Status Worker dan ping Redis tanpa detail rahasia |
 | `POST` | `/v1/admin/invites` | Buat undangan sekali pakai; super-admin Basic Auth |
+| `GET` | `/v1/admin/invites?cursor=0` | Daftar undangan yang masih dalam masa berlaku, status klaim, dan sisa TTL; super-admin Basic Auth |
 | `GET` | `/v1/admin/users?cursor=0` | Daftar akun berhalaman untuk mode admin |
 | `POST` | `/v1/admin/users/{username}/revoke-sessions` | Cabut semua sesi akun; akun tetap aktif |
 | `POST` | `/v1/register` | Gunakan kode undangan, username, password |
@@ -111,10 +112,12 @@ Untuk deploy lewat Cloudflare Dashboard tanpa menggabungkan file menjadi satu, h
 
 ## Batasan yang wajib diketahui
 
-- Password memakai PBKDF2-HMAC-SHA-256 (310.000 iterasi) melalui Web Crypto. `wrangler.jsonc` meminta CPU budget 1000 ms; pastikan plan Cloudflare mengizinkan limit tersebut dan lakukan benchmark pada Worker terdeploy sebelum produksi. Jangan menurunkan cost tanpa tinjauan keamanan.
+- Password memakai PBKDF2-HMAC-SHA-256 (310.000 iterasi) melalui Web Crypto. CPU memakai batas default paket Cloudflare karena paket Free tidak menerima `limits.cpu_ms`; uji registrasi dan login pada Worker terdeploy. Jika batas CPU tercapai, gunakan paket yang mendukung waktu CPU lebih tinggi atau tinjau perubahan desain hashing secara khusus—jangan menurunkan jumlah iterasi tanpa tinjauan keamanan.
 - Username super-admin pada binding tidak boleh mengandung `:` karena mode admin memakai HTTP Basic authentication; password boleh mengandung `:`.
 - Sesi berlaku 21.600 detik. Revoke menaikkan versi sesi akun; token lama ditolak pada request berikutnya.
 - Undangan disimpan sebagai hash dengan Redis TTL dan dikonsumsi secara atomik.
+- Metadata undangan yang tidak memuat kode asli dipertahankan sampai TTL undangan habis agar admin dapat melihat status klaim dan sisa waktu. Kode penuh hanya dikembalikan saat dibuat dan tidak dapat dipulihkan dari daftar.
+- Password pendaftaran baru dibatasi 1–6 karakter ASCII huruf/angka sesuai kebutuhan aplikasi; password akun lama tetap dapat dipakai login. Password pendek mudah ditebak dan harus dipertimbangkan sebelum penggunaan massal.
 - Rate limit dasar disimpan di Redis; kebijakan per user/plan/traffic tetap harus ditinjau sebelum penggunaan massal.
 - Jangan commit Store ID production, token, password, `.dev.vars`, atau output CLI yang mungkin mengandung secret.
 

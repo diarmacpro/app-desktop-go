@@ -3,6 +3,7 @@ import {
   authenticateAdmin,
   createAccount,
   createInvite,
+  listInvites,
   listUsers,
   login,
   logout,
@@ -113,6 +114,11 @@ async function handleRequest(request, env, corsHeaders) {
     await readJSON(request, MAX_BODY_BYTES);
     const invite = await createInvite(env);
     return jsonResponse(invite, 201, corsHeaders);
+  }
+
+  if (path === "/v1/admin/invites" && request.method === "GET") {
+    await authenticateAdmin(env, request);
+    return jsonResponse(await listInvites(env, url.searchParams.get("cursor") || "0"), 200, corsHeaders);
   }
 
   if (path === "/v1/admin/users" && request.method === "GET") {

@@ -8,6 +8,10 @@ const $ = (selector) => document.querySelector(selector);
 let workerURL = "";
 let adminAuthorization = "";
 let userCursor = "0";
+let inviteCursor = "0";
+let currentInviteCode = "";
+let currentInviteReference = "";
+let inviteCodeRevealed = false;
 
 function showNotice(message, isError = false) {
   const notice = $("#notice");
@@ -140,10 +144,12 @@ $("#admin-login").addEventListener("submit", async (event) => {
     $("#admin-login").reset();
     $("#admin-login").hidden = true;
     $("#admin-tools").hidden = false;
-    await loadUsers(true);
+    await Promise.all([loadUsers(true), loadInvites(true)]);
     showNotice("Mode admin aktif.");
   } catch (error) {
     adminAuthorization = "";
+    $("#admin-tools").hidden = true;
+    $("#admin-login").hidden = false;
     showNotice(error.message, true);
   }
 });
@@ -184,32 +190,135 @@ async function loadUsers(reset = false) {
   $("#load-more-users").hidden = userCursor === "0";
 }
 
+function formatRemainingTime(seconds) {
+  const minutes = Math.floor(seconds / 60);
+  const remainder = seconds % 60;
+  if (minutes === 0) return `${remainder} dtk`;
+  const hours = Math.floor(minutes / 60);
+  const remainingMinutes = minutes % 60;
+  if (hours === 0) return `${minutes} mnt ${remainder} dtk`;
+  const days = Math.floor(hours / 24);
+  const remainingHours = hours % 24;
+  if (days === 0) return `${hours} jam ${remainingMinutes} mnt`;
+  return `${days} hari ${remainingHours} jam`;
+}
+
+function updateInviteCountdowns() {
+  document.querySelectorAll("[data-invite-expires-at]").forEach((countdown) => {
+    const remaining = Math.max(0, Math.ceil((Number(countdown.dataset.inviteExpiresAt) - Date.now()) / 1000));
+    const row = countdown.closest(".invite-row");
+    const status = row.querySelector(".invite-status");
+    countdown.textContent = remaining === 0 ? "Kedaluwarsa" : formatRemainingTime(remaining);
+    if (row.dataset.inviteStatus === "unclaimed") {
+      status.textContent = remaining === 0 ? "Kedaluwarsa" : "Belum diklaim";
+    }
+  });
+}
+
+async function loadInvites(reset = false) {
+  if (reset) {
+    inviteCursor = "0";
+    $("#invite-list").replaceChildren();
+  }
+  const result = await request(`/v1/admin/invites?cursor=${encodeURIComponent(inviteCursor)}`, { admin: true });
+  const list = $("#invite-list");
+  if (reset && result.invites.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "muted";
+    empty.textContent = "Belum ada undangan aktif.";
+    list.append(empty);
+  }
+  for (const invite of result.invites) {
+    const row = document.createElement("div");
+    row.className = "invite-row";
+    row.dataset.inviteStatus = invite.status;
+
+    const reference = document.createElement("span");
+    reference.className = "invite-reference";
+    reference.textContent = `ID ${invite.reference}`;
+
+    const status = document.createElement("span");
+    status.className = "invite-status";
+    status.textContent = invite.status === "claimed" ? "Sudah diklaim" : "Belum diklaim";
+
+    const remaining = document.createElement("span");
+    remaining.dataset.inviteExpiresAt = String(Date.now() + invite.remainingSeconds * 1000);
+
+    row.append(reference, status, remaining);
+    list.append(row);
+  }
+  inviteCursor = result.cursor;
+  $("#load-more-invites").hidden = inviteCursor === "0";
+  updateInviteCountdowns();
+}
+
 $("#create-invite").addEventListener("click", async () => {
+  let result;
   try {
-    const result = await request("/v1/admin/invites", { method: "POST", admin: true, body: {} });
-    const output = $("#invite-result");
-    output.textContent = `Bagikan kode ini sekali saja. Berlaku ${result.expiresInSeconds} detik: ${result.code}`;
-    output.hidden = false;
-    await loadUsers(true);
-    showNotice("Kode undangan dibuat. Simpan atau bagikan sekarang; kode tidak dapat ditampilkan kembali.");
+    result = await request("/v1/admin/invites", { method: "POST", admin: true, body: {} });
   } catch (error) {
     showNotice(error.message, true);
+    return;
   }
+  currentInviteCode = result.code;
+  currentInviteReference = result.reference;
+  inviteCodeRevealed = false;
+  $("#invite-code-value").textContent = `Kode •••••••••••••••••••••••••••••••• · ID ${currentInviteReference}`;
+  $("#toggle-invite-code").textContent = "Lihat kode";
+  $("#toggle-invite-code").setAttribute("aria-pressed", "false");
+  $("#invite-result").hidden = false;
+  try {
+    await loadInvites(true);
+    showNotice(`Kode undangan dibuat. Berlaku ${formatRemainingTime(result.expiresInSeconds)}; simpan atau bagikan sebelum meninggalkan halaman.`);
+  } catch (error) {
+    showNotice(`Kode undangan dibuat, tetapi daftar gagal diperbarui: ${error.message}`, true);
+  }
+});
+
+$("#toggle-invite-code").addEventListener("click", () => {
+  if (!currentInviteCode) return;
+  inviteCodeRevealed = !inviteCodeRevealed;
+  $("#invite-code-value").textContent = inviteCodeRevealed
+    ? `Kode ${currentInviteCode}`
+    : `Kode •••••••••••••••••••••••••••••••• · ID ${currentInviteReference}`;
+  $("#toggle-invite-code").textContent = inviteCodeRevealed ? "Sembunyikan kode" : "Lihat kode";
+  $("#toggle-invite-code").setAttribute("aria-pressed", String(inviteCodeRevealed));
 });
 
 $("#admin-logout").addEventListener("click", () => {
   adminAuthorization = "";
+  currentInviteCode = "";
+  currentInviteReference = "";
+  inviteCodeRevealed = false;
   $("#admin-tools").hidden = true;
   $("#admin-login").hidden = false;
   $("#invite-result").hidden = true;
   $("#user-list").replaceChildren();
+  $("#invite-list").replaceChildren();
   $("#load-more-users").hidden = true;
+  $("#load-more-invites").hidden = true;
   showNotice("Mode admin keluar.");
 });
 
 $("#load-more-users").addEventListener("click", async () => {
   try {
     await loadUsers();
+  } catch (error) {
+    showNotice(error.message, true);
+  }
+});
+
+$("#load-more-invites").addEventListener("click", async () => {
+  try {
+    await loadInvites();
+  } catch (error) {
+    showNotice(error.message, true);
+  }
+});
+
+$("#refresh-invites").addEventListener("click", async () => {
+  try {
+    await loadInvites(true);
   } catch (error) {
     showNotice(error.message, true);
   }
@@ -267,6 +376,7 @@ async function start() {
   await refreshHealth();
   if (!workerURL) showNotice("URL Cloudflare Worker belum dikonfigurasi untuk build ini.", true);
   setInterval(refreshHealth, 30_000);
+  setInterval(updateInviteCountdowns, 1_000);
 
   const token = sessionStorage.getItem(SESSION_KEY);
   const username = sessionStorage.getItem(USER_KEY);

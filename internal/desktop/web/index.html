@@ -42,7 +42,7 @@
           <p class="muted">Akun tidak dapat dipulihkan sendiri. Minta kode undangan kepada super-admin.</p>
           <label>Kode undangan<input name="inviteCode" autocomplete="off" required maxlength="128"></label>
           <label>Username<input name="username" autocomplete="username" required maxlength="64"></label>
-          <label>Password<input name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="256"></label>
+          <label>Password<input name="password" type="password" autocomplete="new-password" required minlength="1" maxlength="6" pattern="[A-Za-z0-9]{1,6}" title="Gunakan 1-6 huruf atau angka."></label>
           <button class="primary" type="submit">Buat akun</button>
         </form>
 
@@ -58,7 +58,17 @@
               <button id="create-invite" type="button">Buat kode undangan</button>
               <button id="admin-logout" type="button" class="secondary">Keluar mode admin</button>
             </div>
-            <output id="invite-result" class="invite-result" hidden></output>
+            <output id="invite-result" class="invite-result" hidden>
+              <span id="invite-code-value"></span>
+              <button id="toggle-invite-code" type="button" class="secondary" aria-pressed="false">Lihat kode</button>
+            </output>
+            <p class="muted">Kode lama hanya ditampilkan sebagai penanda tersamarkan; kode penuh hanya tersedia saat baru dibuat.</p>
+            <div class="row">
+              <h3>Daftar kode undangan</h3>
+              <button id="refresh-invites" type="button" class="secondary">Perbarui daftar</button>
+            </div>
+            <div id="invite-list" class="invite-list"></div>
+            <button id="load-more-invites" type="button" class="secondary" hidden>Muat undangan lainnya</button>
             <h3>Akun</h3>
             <div id="user-list" class="user-list"></div>
             <button id="load-more-users" type="button" class="secondary" hidden>Muat akun lainnya</button>

@@ -19,7 +19,7 @@ Go Windows desktop app serves its own simple UI from localhost and opens it in t
 
 ## Decisions still open
 
-- Confirm with owner whether implemented username/password/text limits are acceptable for mass use: username ASCII 3–32 characters, case-insensitive; password 12–256 characters; text max 10,000 characters, empty allowed.
+- Confirm with owner whether implemented username/password/text limits are acceptable for mass use: username ASCII 3–32 characters, case-insensitive; new passwords 1–6 ASCII letters/numbers (existing longer passwords remain valid for login); text max 10,000 characters, empty allowed.
 - The UI stores the bearer token in the browser tab's `sessionStorage`; the desktop app does not persist it. The Worker expires it after six hours. Confirm this tab/browser-restart behavior before release.
 - Worker CPU/runtime suitability for PBKDF2 (310,000 iterations) and the configured 1000 ms CPU limit; benchmark in the deployed Cloudflare plan before production.
 - Cloudflare Store IDs and account configuration must be supplied by the owner; they are identifiers, not secret values. Secret values, Upstash tokens, admin passwords, and signing keys must never be committed.

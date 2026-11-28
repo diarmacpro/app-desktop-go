@@ -31,8 +31,14 @@ export async function readJSON(request, maxBytes = 16_384) {
   }
 }
 
-export function validatePassword(password) {
-  if (typeof password !== "string" || password.length < 12 || password.length > 256) {
-    throw new HttpError(400, "Password harus berisi 12-256 karakter.");
+export function validateRegistrationPassword(password) {
+  if (typeof password !== "string" || !/^[A-Za-z0-9]{1,6}$/.test(password)) {
+    throw new HttpError(400, "Password pendaftaran harus berisi 1-6 huruf atau angka.");
+  }
+}
+
+export function validateLoginPassword(password) {
+  if (typeof password !== "string" || password.length < 1 || password.length > 256) {
+    throw new HttpError(400, "Password tidak valid.");
   }
 }

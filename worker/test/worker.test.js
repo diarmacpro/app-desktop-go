@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import worker from "../src/index.js";
+import { hashPassword } from "../src/passwords.js";
 
 class FakeRedis {
   constructor() {
@@ -41,7 +42,9 @@ class FakeRedis {
         }
         this.values.set(key, value);
         const expireIndex = options.indexOf("EX");
+        const millisecondExpireIndex = options.indexOf("PX");
         if (expireIndex >= 0) this.expirations.set(key, Date.now() + Number(options[expireIndex + 1]) * 1000);
+        if (millisecondExpireIndex >= 0) this.expirations.set(key, Date.now() + Number(options[millisecondExpireIndex + 1]));
         result = "OK";
         break;
       }
@@ -63,6 +66,15 @@ class FakeRedis {
         for (const member of members) {
           if (!set.has(member)) result += 1;
           set.add(member);
+        }
+        break;
+      }
+      case "SREM": {
+        const [key, ...members] = args;
+        const set = this.sets.get(key);
+        result = 0;
+        for (const member of members) {
+          if (set?.delete(member)) result += 1;
         }
         break;
       }
@@ -100,14 +112,31 @@ class FakeRedis {
       return count;
     }
     if (script.includes("-- register-account")) {
-      if (this.current(keys[1]) !== null) return -2;
+      if (this.current(keys[2]) !== null) return -2;
       if (this.current(keys[0]) === null) return -1;
       this.values.delete(keys[0]);
       this.expirations.delete(keys[0]);
-      this.values.set(keys[1], args[0]);
-      this.values.set(keys[2], args[1]);
-      if (!this.sets.has(keys[3])) this.sets.set(keys[3], new Set());
-      this.sets.get(keys[3]).add(args[0]);
+      const metadata = this.current(keys[1]);
+      if (metadata) {
+        const parsed = JSON.parse(metadata);
+        parsed.claimedAt = args[3];
+        this.values.set(keys[1], JSON.stringify(parsed));
+      }
+      this.values.set(keys[2], args[0]);
+      this.values.set(keys[3], args[1]);
+      if (!this.sets.has(keys[4])) this.sets.set(keys[4], new Set());
+      this.sets.get(keys[4]).add(args[0]);
+      return 1;
+    }
+    if (script.includes("-- create-invite")) {
+      if (this.current(keys[0]) !== null) return 0;
+      const expiresAt = Date.now() + Number(args[0]) * 1000;
+      this.values.set(keys[0], "1");
+      this.values.set(keys[1], args[1]);
+      this.expirations.set(keys[0], expiresAt);
+      this.expirations.set(keys[1], expiresAt);
+      if (!this.sets.has(keys[2])) this.sets.set(keys[2], new Set());
+      this.sets.get(keys[2]).add(args[2]);
       return 1;
     }
     if (script.includes("-- increment-session-version")) {
@@ -175,10 +204,19 @@ test("invite registration, private text, six-hour session, and revoke flow", asy
   const invite = await inviteResponse.json();
   assert.equal(invite.expiresInSeconds, 600);
   assert.ok(invite.code);
+  assert.ok(invite.reference);
+
+  const pendingInvites = await call(env, "/v1/admin/invites", { authorization: adminAuth });
+  const pendingList = await pendingInvites.json();
+  assert.equal(pendingList.invites.length, 1);
+  assert.equal(pendingList.invites[0].status, "unclaimed");
+  assert.ok(pendingList.invites[0].remainingSeconds > 0);
+  assert.equal(pendingList.invites[0].reference, invite.reference);
+  assert.equal(JSON.stringify(pendingList).includes(invite.code), false);
 
   const registration = await call(env, "/v1/register", {
     method: "POST",
-    body: { inviteCode: invite.code, username: "alice", password: "a-long-test-password" },
+    body: { inviteCode: invite.code, username: "alice", password: "alice1" },
   });
   assert.equal(registration.status, 201);
   const accountId = redis.values.get("username:alice");
@@ -187,15 +225,20 @@ test("invite registration, private text, six-hour session, and revoke flow", asy
   assert.notEqual(savedAccount.passwordHash, "a-long-test-password");
   assert.ok(![...redis.values.values()].includes(invite.code));
 
+  const claimedInvites = await call(env, "/v1/admin/invites", { authorization: adminAuth });
+  const claimedList = await claimedInvites.json();
+  assert.equal(claimedList.invites[0].status, "claimed");
+  assert.ok(claimedList.invites[0].remainingSeconds > 0);
+
   const replay = await call(env, "/v1/register", {
     method: "POST",
-    body: { inviteCode: invite.code, username: "alice2", password: "a-long-test-password" },
+    body: { inviteCode: invite.code, username: "alice2", password: "alice2" },
   });
   assert.equal(replay.status, 400);
 
   const loginResponse = await call(env, "/v1/login", {
     method: "POST",
-    body: { username: "alice", password: "a-long-test-password" },
+    body: { username: "alice", password: "alice1" },
   });
   assert.equal(loginResponse.status, 200);
   const session = await loginResponse.json();
@@ -225,12 +268,12 @@ test("invite registration, private text, six-hour session, and revoke flow", asy
   const secondInvite = await secondInviteResponse.json();
   const secondRegistration = await call(env, "/v1/register", {
     method: "POST",
-    body: { inviteCode: secondInvite.code, username: "bob", password: "another-long-password" },
+    body: { inviteCode: secondInvite.code, username: "bob", password: "bob123" },
   });
   assert.equal(secondRegistration.status, 201);
   const bobLogin = await call(env, "/v1/login", {
     method: "POST",
-    body: { username: "bob", password: "another-long-password" },
+    body: { username: "bob", password: "bob123" },
   });
   const bobSession = await bobLogin.json();
   const bobText = await call(env, "/v1/text", { authorization: `Bearer ${bobSession.token}` });
@@ -246,7 +289,7 @@ test("invite registration, private text, six-hour session, and revoke flow", asy
 
   const secondAliceLogin = await call(env, "/v1/login", {
     method: "POST",
-    body: { username: "alice", password: "a-long-test-password" },
+    body: { username: "alice", password: "alice1" },
   });
   const secondAliceSession = await secondAliceLogin.json();
 
@@ -266,7 +309,7 @@ test("invite registration, private text, six-hour session, and revoke flow", asy
 
   const relogin = await call(env, "/v1/login", {
     method: "POST",
-    body: { username: "alice", password: "a-long-test-password" },
+    body: { username: "alice", password: "alice1" },
   });
   assert.equal(relogin.status, 200);
   const newSession = await relogin.json();
@@ -294,11 +337,37 @@ test("worker rejects unapproved browser origins", async () => {
   assert.equal(response.status, 403);
 });
 
-test("worker rejects invalid usernames and short passwords", async () => {
+test("registration accepts up to six alphanumeric characters and rejects other input", async () => {
   const { env } = createEnvironment();
-  const response = await call(env, "/v1/register", {
+  const invalidPassword = await call(env, "/v1/register", {
     method: "POST",
-    body: { inviteCode: "abcdefghijklmnopqrstuvwx", username: "x", password: "short" },
+    body: { inviteCode: "abcdefghijklmnopqrstuvwx", username: "alice", password: "abc 12" },
   });
-  assert.equal(response.status, 400);
+  assert.equal(invalidPassword.status, 400);
+  const tooLongPassword = await call(env, "/v1/register", {
+    method: "POST",
+    body: { inviteCode: "abcdefghijklmnopqrstuvwx", username: "alice", password: "abc1234" },
+  });
+  assert.equal(tooLongPassword.status, 400);
+});
+
+test("existing accounts with longer passwords can still log in", async () => {
+  const { env, redis } = createEnvironment();
+  const password = "legacy-long-password";
+  const passwordHash = await hashPassword(password);
+  const account = {
+    id: "legacy-user",
+    username: "legacy",
+    passwordHash,
+    sessionVersion: 0,
+    createdAt: new Date().toISOString(),
+  };
+  redis.values.set("username:legacy", account.id);
+  redis.values.set(`account:${account.id}`, JSON.stringify(account));
+
+  const response = await call(env, "/v1/login", {
+    method: "POST",
+    body: { username: account.username, password },
+  });
+  assert.equal(response.status, 200);
 });
