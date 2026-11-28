@@ -44,7 +44,7 @@ Verifikasi terakhir: tes Go dan `go vet` pada `./cmd/... ./internal/...`, cross-
 
 ## 3. Default implementasi untuk dikonfirmasi sebelum rilis massal
 
-- Username ASCII 3–32 karakter, case-insensitive; password pendaftaran baru 1–6 karakter ASCII huruf/angka. Login tetap menerima password akun lama hingga 256 karakter. Password pendek lebih mudah ditebak dan membatasi keamanan akun.
+- Username ASCII 3–32 karakter, case-insensitive; password pendaftaran baru minimal 6 dan maksimal 256 karakter, wajib mengandung huruf dan angka, karakter lain diperbolehkan. Login tetap menerima password akun lama hingga 256 karakter.
 - Satu teks maksimal 10.000 karakter; teks kosong diizinkan.
 - Invite default berlaku 600 detik; Worker menerima konfigurasi 60–86.400 detik.
 - Autentikasi admin memakai HTTP Basic melalui HTTPS; username admin tidak boleh mengandung `:`.

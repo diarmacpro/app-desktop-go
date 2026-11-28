@@ -153,7 +153,12 @@ export default {
       if (error instanceof HttpError) {
         return jsonResponse({ error: error.message }, error.status, corsHeaders);
       }
-      console.error("Unhandled Worker request error", error?.name || "Error");
+      console.error(
+        "Unhandled Worker request error",
+        request.method,
+        new URL(request.url).pathname,
+        error?.name || "Error",
+      );
       return jsonResponse({ error: "Terjadi kesalahan internal." }, 500, corsHeaders);
     }
   },

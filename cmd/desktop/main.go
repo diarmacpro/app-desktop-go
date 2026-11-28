@@ -16,14 +16,19 @@ import (
 
 var workerURL string
 
+func resolveWorkerURL(embeddedURL, environmentURL string) string {
+	if configuredURL := strings.TrimSpace(embeddedURL); configuredURL != "" {
+		return configuredURL
+	}
+	return strings.TrimSpace(environmentURL)
+}
+
 func main() {
 	addr := flag.String("addr", desktop.DefaultAddress, "loopback address for the local UI server")
 	noBrowser := flag.Bool("no-browser", false, "do not open the local UI in the system browser")
 	flag.Parse()
 
-	if configuredURL := strings.TrimSpace(os.Getenv("APP_WORKER_URL")); configuredURL != "" {
-		workerURL = configuredURL
-	}
+	workerURL = resolveWorkerURL(workerURL, os.Getenv("APP_WORKER_URL"))
 
 	listener, err := desktop.Listen(*addr)
 	if err != nil {

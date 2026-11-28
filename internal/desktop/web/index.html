@@ -42,7 +42,7 @@
           <p class="muted">Akun tidak dapat dipulihkan sendiri. Minta kode undangan kepada super-admin.</p>
           <label>Kode undangan<input name="inviteCode" autocomplete="off" required maxlength="128"></label>
           <label>Username<input name="username" autocomplete="username" required maxlength="64"></label>
-          <label>Password<input name="password" type="password" autocomplete="new-password" required minlength="1" maxlength="6" pattern="[A-Za-z0-9]{1,6}" title="Gunakan 1-6 huruf atau angka."></label>
+          <label>Password<input name="password" type="password" autocomplete="new-password" required minlength="6" maxlength="256" pattern="(?=.*[A-Za-z])(?=.*[0-9]).{6,256}" title="Minimal 6 karakter, harus berisi huruf dan angka; simbol juga diperbolehkan."></label>
           <button class="primary" type="submit">Buat akun</button>
         </form>
 

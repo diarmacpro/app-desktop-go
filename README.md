@@ -24,7 +24,7 @@ Upstash Redis
 - UI menampilkan status koneksi Worker dan status Redis. Pemeriksaan Redis dilakukan oleh Worker; Worker mengirim status ringkas ke UI tanpa membocorkan kredensial atau detail sensitif.
 - Data teks pengguna tidak dienkripsi untuk MVP. Password pengguna dan sesi tetap harus dilindungi: jangan simpan password plaintext; gunakan password hash/verifier. Simpan hanya hash token sesi di Redis dan cocokkan dengan token pada perangkat saat setiap permintaan.
 - Implementasi awal menyimpan token sesi di `sessionStorage` tab browser; Worker tetap memberlakukan batas enam jam sejak login. Server lokal berhenti saat app ditutup. Token tidak dipersistenkan oleh aplikasi desktop, tetapi tab browser yang dibiarkan terbuka dapat mempertahankan `sessionStorage` sampai tab/browser ditutup.
-- Default implementasi: username ASCII 3–32 karakter, case-insensitive; password baru 1–6 karakter ASCII huruf/angka; akun lama dengan password hingga 256 karakter tetap dapat login; teks maksimal 10.000 karakter dan teks kosong diizinkan. Password pendek lebih mudah ditebak dan sebaiknya hanya dipakai dengan akses terbatas.
+- Default implementasi: username ASCII 3–32 karakter, case-insensitive; password baru minimal 6 dan maksimal 256 karakter, wajib mengandung huruf dan angka, karakter lain diperbolehkan; akun lama tetap dapat login; teks maksimal 10.000 karakter dan teks kosong diizinkan.
 
 ## Akun, undangan, dan sesi
 
@@ -64,7 +64,7 @@ Untuk menjalankan UI secara lokal dengan Worker yang sudah tersedia:
 APP_WORKER_URL=https://<nama-worker>.<akun>.workers.dev go run ./cmd/desktop
 ```
 
-`APP_WORKER_URL` bukan secret. Untuk build portable, masukkan URL Worker yang disetujui saat build melalui `-ldflags "-X main.workerURL=https://..."`. Worker harus mengizinkan origin `http://127.0.0.1:43127`. Jangan masukkan token Upstash atau password admin ke build.
+`APP_WORKER_URL` bukan secret dan dipakai untuk `go run` jika build tidak menyematkan URL. Untuk build portable, masukkan URL Worker yang disetujui saat build melalui `-ldflags "-X main.workerURL=https://..."`; URL yang disematkan selalu diprioritaskan daripada environment agar `.exe` memakai Worker yang benar. Worker harus mengizinkan origin `http://127.0.0.1:43127`. Jangan masukkan token Upstash atau password admin ke build.
 
 ## Memulai Worker
 

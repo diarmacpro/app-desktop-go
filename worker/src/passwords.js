@@ -1,6 +1,6 @@
 import { decodeBase64URL, encodeBase64URL } from "./encoding.js";
 
-const ITERATIONS = 310_000;
+const ITERATIONS = 100_000;
 const HASH_BITS = 256;
 
 async function derive(password, salt, iterations) {

@@ -216,12 +216,13 @@ test("invite registration, private text, six-hour session, and revoke flow", asy
 
   const registration = await call(env, "/v1/register", {
     method: "POST",
-    body: { inviteCode: invite.code, username: "alice", password: "alice1" },
+    body: { inviteCode: invite.code, username: "alice", password: "alice1!" },
   });
   assert.equal(registration.status, 201);
   const accountId = redis.values.get("username:alice");
   const savedAccount = JSON.parse(redis.values.get(`account:${accountId}`));
   assert.match(savedAccount.passwordHash, /^pbkdf2-sha256\$/);
+  assert.ok(Number(savedAccount.passwordHash.split("$")[1]) <= 100_000);
   assert.notEqual(savedAccount.passwordHash, "a-long-test-password");
   assert.ok(![...redis.values.values()].includes(invite.code));
 
@@ -232,13 +233,13 @@ test("invite registration, private text, six-hour session, and revoke flow", asy
 
   const replay = await call(env, "/v1/register", {
     method: "POST",
-    body: { inviteCode: invite.code, username: "alice2", password: "alice2" },
+    body: { inviteCode: invite.code, username: "alice2", password: "alice2!" },
   });
   assert.equal(replay.status, 400);
 
   const loginResponse = await call(env, "/v1/login", {
     method: "POST",
-    body: { username: "alice", password: "alice1" },
+    body: { username: "alice", password: "alice1!" },
   });
   assert.equal(loginResponse.status, 200);
   const session = await loginResponse.json();
@@ -289,7 +290,7 @@ test("invite registration, private text, six-hour session, and revoke flow", asy
 
   const secondAliceLogin = await call(env, "/v1/login", {
     method: "POST",
-    body: { username: "alice", password: "alice1" },
+    body: { username: "alice", password: "alice1!" },
   });
   const secondAliceSession = await secondAliceLogin.json();
 
@@ -309,7 +310,7 @@ test("invite registration, private text, six-hour session, and revoke flow", asy
 
   const relogin = await call(env, "/v1/login", {
     method: "POST",
-    body: { username: "alice", password: "alice1" },
+    body: { username: "alice", password: "alice1!" },
   });
   assert.equal(relogin.status, 200);
   const newSession = await relogin.json();
@@ -337,16 +338,26 @@ test("worker rejects unapproved browser origins", async () => {
   assert.equal(response.status, 403);
 });
 
-test("registration accepts up to six alphanumeric characters and rejects other input", async () => {
+test("registration requires six characters with a letter and digit but allows symbols", async () => {
   const { env } = createEnvironment();
-  const invalidPassword = await call(env, "/v1/register", {
+  const shortPassword = await call(env, "/v1/register", {
     method: "POST",
-    body: { inviteCode: "abcdefghijklmnopqrstuvwx", username: "alice", password: "abc 12" },
+    body: { inviteCode: "abcdefghijklmnopqrstuvwx", username: "alice", password: "a1b2!" },
   });
-  assert.equal(invalidPassword.status, 400);
+  assert.equal(shortPassword.status, 400);
+  const missingDigit = await call(env, "/v1/register", {
+    method: "POST",
+    body: { inviteCode: "abcdefghijklmnopqrstuvwx", username: "alice", password: "abcdef" },
+  });
+  assert.equal(missingDigit.status, 400);
+  const missingLetter = await call(env, "/v1/register", {
+    method: "POST",
+    body: { inviteCode: "abcdefghijklmnopqrstuvwx", username: "alice", password: "123456" },
+  });
+  assert.equal(missingLetter.status, 400);
   const tooLongPassword = await call(env, "/v1/register", {
     method: "POST",
-    body: { inviteCode: "abcdefghijklmnopqrstuvwx", username: "alice", password: "abc1234" },
+    body: { inviteCode: "abcdefghijklmnopqrstuvwx", username: "alice", password: `a1${"x".repeat(255)}` },
   });
   assert.equal(tooLongPassword.status, 400);
 });
